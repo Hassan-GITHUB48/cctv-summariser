@@ -56,3 +56,31 @@ flowchart TD
 - a person is still there when the footage ends
 
 **The LLM** (`claude-sonnet-5-6`, structured output) then writes the summary and each incident's title, description and recommended action. It never sees the images, and it can't change severity, times or grouping. A reply that skips or invents an incident is rejected and retried once.
+
+## Benchmarks
+
+Three public clips on an Apple M4 MacBook Air, medians of 3 runs. **Recall is vs every-frame YOLO detections, not human labels:** it shows what sampling loses, not how accurate YOLO is.
+
+| Sampling mode | Speed-up | Recall vs YOLO (visible 0.5s+) | Recall vs YOLO (visible 2s+) |
+|---|---:|---:|---:|
+| Scene cuts only | 28-62x | 4/76 (5%) | 4/51 (8%) |
+| Every 2 seconds | 20-25x | 59/76 (78%) | 48/51 (94%) |
+| **Hybrid (default)** | **14-15x** | **62/76 (82%)** | **49/51 (96%)** |
+| Every frame | 1x | 76/76 (100%) | 51/51 (100%) |
+
+![Processing time against recall for each clip, vs every-frame YOLO detections, not human labels](bench/results/speed_vs_recall.png)
+
+_Recall in the chart is vs every-frame YOLO detections, not human labels._
+
+- **Reading keyframes:** decoding forward instead of seeking to each frame is 2.2-5.2x faster, with byte-identical frames.
+- **GPU (Apple MPS):** detection is 1.5-2.6x faster than on the CPU.
+- **Several processes:** at most 1.17x faster once start-up is counted, and often slower.
+- **LLM report:** 5.6-6.6s median, which is most of the end-to-end time.
+
+**Limits**
+
+- The sample is small: 3 short clips, 76 objects, one machine.
+- The speed-up covers choosing frames and detection, not transcoding or the LLM report.
+- Hybrid isn't shown to beat sampling every 2 seconds. The gap is within the luck of where samples land, and hybrid takes about 1.4-1.8x as long. It should help on footage with cuts, which I haven't tested.
+
+Full results and method: [`bench/results/RESULTS.md`](bench/results/RESULTS.md). Reproduce them with `make bench` (about 20 minutes).
