@@ -6,9 +6,7 @@
 
 **Upload CCTV-style footage and get a timestamped, severity-scored incident report. Smart frame sampling makes the detection step about 15x faster than checking every frame.**
 
-> 🎬 _Demo GIF coming soon._
-<!-- Demo: save the recording as docs/demo.gif, then replace the line above with:
-![Uploading a clip and reading the incident report](docs/demo.gif) -->
+![Demo: uploading a clip, the four pipeline stages, then the timeline, keyframes and incident report](docs/demo.gif)
 
 **Stack:** Python · FastAPI · FFmpeg · PySceneDetect · OpenCV · YOLOv8 · PostgreSQL · Claude API · React + TypeScript + Tailwind
 
