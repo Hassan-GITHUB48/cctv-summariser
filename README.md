@@ -84,3 +84,46 @@ _Recall in the chart is vs every-frame YOLO detections, not human labels._
 - Hybrid isn't shown to beat sampling every 2 seconds. The gap is within the luck of where samples land, and hybrid takes about 1.4-1.8x as long. It should help on footage with cuts, which I haven't tested.
 
 Full results and method: [`bench/results/RESULTS.md`](bench/results/RESULTS.md). Reproduce them with `make bench` (about 20 minutes).
+
+## How I built this
+
+I designed the architecture and split the work into six phases, each on its own branch with its own pull request. I used Claude Code as a pair programmer, and I reviewed and tested every PR before merging it.
+
+The key decisions:
+
+- **Sampling:** I chose hybrid sampling after testing showed scene detection missed almost everything on fixed-camera footage.
+- **Severity:** I made severity deterministic: rules decide severity, the LLM only writes the text.
+- **Model:** I chose Sonnet over Opus for the report stage: half the API price ($2/$10 vs $4/$20 per million tokens as of Dec 2026), ~13% faster in our benchmark, with identical incidents.[^model]
+- **Measurement:** I required medians over 3 runs instead of single timings.
+
+[^model]: Sonnet 5.5 vs Opus 5.5 on one clip, medians of 3 runs ([data](bench/results/report_model_latency.json)). "Identical" means the same four incidents, with the same times and grouping. The models still set severity at that point, and they differed by one point on one incident; rules set it now. The project has since moved to Sonnet 5.6, at the same price. Prices are from [Anthropic's pricing page](https://platform.claude.com/docs/en/about-claude/pricing).
+
+## Setup
+
+You need Python 3.11, FFmpeg, Node.js, Docker (running) and an [Anthropic API key](https://platform.claude.com/). Each report is one small paid API call.
+
+```bash
+git clone https://github.com/Hassan-GITHUB48/cctv-summariser.git && cd cctv-summariser
+make setup     # virtual environment, dependencies and a .env file
+nano .env      # paste your key after ANTHROPIC_API_KEY=
+make run       # Postgres and the API
+make web       # the dashboard, in a second terminal
+```
+
+- **Dashboard:** http://localhost:5173
+- **API docs:** http://localhost:8000/docs
+
+To try the pipeline without an API key, skip the report: `.venv/bin/python -m pipeline.run your-clip.mp4 --no-report --no-db`
+
+For development, `make test` runs the Python and web tests (no API key needed) and `make lint` runs the same lint checks as CI.
+
+## What I'd do next
+
+> **TODO**
+
+## Footage and credits
+
+**Only public or synthetic footage is used in this project.** The benchmark clips are:
+
+- **Parking lot** ([source](https://github.com/intel-iot-devkit/sample-videos/raw/master/person-bicycle-car-detection.mp4)) and **mostly empty room** ([source](https://github.com/intel-iot-devkit/sample-videos/raw/master/people-detection.mp4)): Intel IoT DevKit, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Busy street** ([source](https://upload.wikimedia.org/wikipedia/commons/7/70/Street_traffic.webm)): YouTube user "Editor" via Wikimedia Commons, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
