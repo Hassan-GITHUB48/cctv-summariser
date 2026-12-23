@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from datetime import datetime
 from typing import Any
 
@@ -16,6 +17,7 @@ from pipeline.incidents import IncidentGroup
 log = logging.getLogger(__name__)
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+INTERNAL_ID = re.compile(r"\b[CI]\d+\b")  # candidate (C1) and incident (I4) IDs
 
 SYSTEM_PROMPT = """You are a security analyst reviewing automated CCTV analytics.
 You receive incidents that rules have already grouped, timed and scored for severity, each
@@ -24,6 +26,9 @@ write a title, a description and a recommended action for a security guard, plus
 
 Rules:
 - Return exactly one entry per incident ID you are given: no more, no fewer.
+- IDs like "I2" are internal and the reader never sees them. Use them only in the incident_id
+  field, never in the summary, titles, descriptions or actions. Refer to an incident by its time
+  and what was seen, e.g. "the car at 23:58:58".
 - Only describe what the evidence supports. Never invent identities, intent, or objects not listed.
 - Severity is already decided by rules and shown for context. Write in a tone that fits it,
   but never state or suggest a different severity.
@@ -141,6 +146,17 @@ def check_complete(llm: LLMReport, groups: list[IncidentGroup]) -> None:
         )
 
 
+def check_no_internal_ids(llm: LLMReport) -> None:
+    """Reject replies whose reader-facing text mentions an internal ID such as I4 or C1."""
+    texts = {"summary": llm.summary}
+    for i in llm.incidents:
+        for name in ("title", "description", "recommended_action"):
+            texts[f"{name} of {i.incident_id}"] = getattr(i, name)
+    leaks = [f"{INTERNAL_ID.findall(text)} in {where}" for where, text in texts.items() if INTERNAL_ID.search(text)]
+    if leaks:
+        raise ValueError(f"Internal IDs must not appear in text: {'; '.join(leaks)}")
+
+
 def merge(groups: list[IncidentGroup], llm: LLMReport) -> IncidentReport:
     """Combine rule-computed incident facts with the LLM's text, in start-time order."""
     text = {i.incident_id: i for i in llm.incidents}
@@ -228,6 +244,7 @@ def generate_report(
         try:
             llm = _call_llm(client, model, attempt_prompt)
             check_complete(llm, groups)
+            check_no_internal_ids(llm)
             log.info("Report generated on attempt %d with %d incidents", attempt, len(llm.incidents))
             return merge(groups, llm), model
         except (ValidationError, ValueError) as exc:

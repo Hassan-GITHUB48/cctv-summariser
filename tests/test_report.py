@@ -1,6 +1,7 @@
 """Report generation tests with a fake Anthropic client (no network, no cost)."""
 
 import json
+import re
 from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
@@ -168,6 +169,27 @@ def test_refusal_is_not_retried(text: str) -> None:
     with pytest.raises(ReportError, match="declined"):
         generate(client)
     assert len(client.calls) == 1
+
+
+def with_leak(field: str, leak: str) -> dict:
+    """TEXT with an internal ID added to one reader-facing field."""
+    if field == "summary":
+        return {**TEXT, "summary": f"{TEXT['summary']} The most significant is {leak}."}
+    first, *rest = TEXT["incidents"]
+    return {**TEXT, "incidents": [{**first, field: f"{first[field]} (see {leak})"}, *rest]}
+
+
+@pytest.mark.parametrize("field", ["summary", "title", "description", "recommended_action"])
+@pytest.mark.parametrize("leak", ["C1", "I4", "I12"])
+def test_internal_ids_never_reach_the_reader(field: str, leak: str) -> None:
+    client = FakeClient(with_leak(field, leak), TEXT)  # leaks once, then clean
+    report, _ = generate(client)
+    text = [report.summary] + [t for i in report.incidents for t in (i.title, i.description, i.recommended_action)]
+    assert not any(re.search(r"\b[CI]\d+\b", t) for t in text)
+    assert leak in client.calls[1]["messages"][0]["content"]  # the retry says what to fix
+
+    with pytest.raises(ReportError, match="Internal IDs"):  # leaks twice: fail rather than show it
+        generate(FakeClient(with_leak(field, leak), with_leak(field, leak)))
 
 
 def test_no_incidents_skips_llm() -> None:
