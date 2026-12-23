@@ -2,7 +2,7 @@ PYTHON ?= python3.11
 VENV   := .venv
 BIN    := $(VENV)/bin
 
-.PHONY: setup db test test-fast lint format run web
+.PHONY: setup db test test-fast lint format run web bench
 
 setup:  ## create the venv, install dependencies and a local .env
 	$(PYTHON) -m venv $(VENV)
@@ -32,6 +32,9 @@ format:  ## auto-fix lint issues and format
 
 run: db  ## API server on http://localhost:8000 (docs at /docs)
 	$(BIN)/uvicorn api.main:create_app --factory --reload
+
+bench:  ## benchmarks, about 20 minutes on an M4; needs ANTHROPIC_API_KEY for the report stage
+	$(BIN)/python -m bench.run_bench
 
 web:  ## dashboard on http://localhost:5173 (run `make run` in another terminal)
 	cd web && npm run dev

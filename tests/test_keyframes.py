@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from pipeline.keyframes import extract, fill_gaps, interval_frame_indices
+from pipeline.keyframes import extract, fill_gaps, interval_frame_indices, save_frames
 
 pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
 
@@ -19,6 +19,17 @@ def test_scene_mode_finds_one_frame_per_segment(synthetic_clip: Path, tmp_path: 
 def test_interval_mode_samples_every_n_seconds(synthetic_clip: Path, tmp_path: Path) -> None:
     frames = extract(synthetic_clip, tmp_path, mode="interval", interval_s=3.0)
     assert [f.timestamp_s for f in frames] == [0.0, 3.0, 6.0, 9.0]
+
+
+def test_forward_decoding_gives_the_same_frames_as_seeking(
+    synthetic_clip: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    indices = [0, 1, 2, 60, 99, 100, 299]
+    forward = save_frames(synthetic_clip, indices, tmp_path / "forward")
+    monkeypatch.setattr("pipeline.keyframes.SEEK_THRESHOLD", -1)  # always seek
+    seeking = save_frames(synthetic_clip, indices, tmp_path / "seek")
+    assert [f.frame_index for f in forward] == [f.frame_index for f in seeking] == indices
+    assert all(a.path.read_bytes() == b.path.read_bytes() for a, b in zip(forward, seeking, strict=True))
 
 
 def test_interval_indices_math() -> None:
