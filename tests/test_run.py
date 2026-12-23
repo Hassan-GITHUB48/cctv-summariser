@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg
@@ -19,7 +20,7 @@ DB_URL = os.environ.get("DATABASE_URL", "postgresql://cctv:cctv@localhost:5433/c
 def fake_report(monkeypatch: pytest.MonkeyPatch) -> None:
     """Replace the LLM call so tests never hit the API."""
 
-    def fake(candidates, meta, sampling, **_):
+    def fake(groups, meta, sampling, *_, **__):
         return IncidentReport(summary="fake", incidents=[]), "fake-model"
 
     monkeypatch.setattr(report, "generate_report", fake)
@@ -58,9 +59,11 @@ def test_run_with_db_persists_job(synthetic_clip: Path, tmp_path: Path, fake_rep
         pytest.skip("Postgres not reachable")
     job_id = f"test-{uuid.uuid4().hex[:8]}"
     try:
-        run_with_db(conn, job_id, synthetic_clip, out_root=tmp_path)
+        start = datetime(2026, 11, 16, 23, 58, 40, tzinfo=UTC)  # time zone is dropped, not converted
+        run_with_db(conn, job_id, synthetic_clip, out_root=tmp_path, recording_start=start)
         job = db.get_job(conn, job_id)
         assert job["status"] == "done" and job["meta"]["fps"] == 25.0
+        assert job["recording_start"] == datetime(2026, 11, 16, 23, 58, 40)
         assert db.get_report(conn, job_id)["summary"] == "fake"
     finally:
         conn.execute("DELETE FROM jobs WHERE id = %s", (job_id,))
@@ -93,3 +96,14 @@ def test_missing_key_fails_before_video_work(
     with pytest.raises(report.ReportError, match="ANTHROPIC_API_KEY"):
         run_pipeline(synthetic_clip, out_root=tmp_path, job_id="nokey")
     assert not (tmp_path / "nokey").exists()  # nothing was transcoded
+
+
+def test_incident_time_formatting() -> None:
+    from pipeline.run import incident_time
+
+    base = {"start_s": 2.0, "end_s": 6.0, "wall_start": None, "wall_end": None}
+    assert incident_time(base) == "00:02-00:06"
+    wall = {"wall_start": "2026-11-16T23:58:42", "wall_end": "2026-11-16T23:58:46"}
+    assert incident_time({**base, **wall}) == "23:58:42-23:58:46 (00:02-00:06)"
+    moment = {"start_s": 18.0, "end_s": 18.0, "wall_start": "2026-11-16T23:58:58", "wall_end": "2026-11-16T23:58:58"}
+    assert incident_time(moment) == "23:58:58 (00:18)"

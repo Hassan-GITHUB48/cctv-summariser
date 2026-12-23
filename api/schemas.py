@@ -17,6 +17,15 @@ class JobCreated(BaseModel):
     status: str
 
 
+class JobSummary(BaseModel):
+    job_id: str
+    source: str
+    status: str
+    incident_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
 class Stage(BaseModel):
     name: Literal["ingesting", "keyframes", "detecting", "reporting"]
     state: StageState
@@ -28,6 +37,7 @@ class JobStatus(BaseModel):
     status: str
     error: str | None
     failed_stage: str | None
+    recording_start: datetime | None  # camera-local clock time, no time zone
     progress: float  # 0..1, fraction of stages completed
     stages: list[Stage]
     meta: dict | None

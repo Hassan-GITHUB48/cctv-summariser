@@ -1,7 +1,13 @@
-"""Group per-frame detections into candidate incidents with deterministic rules.
+"""Turn per-frame detections into candidates and incidents with deterministic rules.
 
-The LLM never sees raw detections: it gets these compact, pre-computed
-candidates, which keeps prompts small and every claim traceable to evidence.
+Two steps, both rule-based so the same detections always give the same result:
+1. ``group_events``: detections of one class merge into a time window (a *candidate*),
+   flagged and scored for severity.
+2. ``group_incidents``: overlapping candidates merge into one *incident*, whose severity
+   is the highest of its candidates.
+
+The LLM never sees raw detections and never decides grouping, timing or severity:
+it only writes the title, description and recommended action for each incident.
 """
 
 from __future__ import annotations
@@ -11,6 +17,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta
 
 VEHICLES = {"car", "truck", "motorcycle", "bicycle"}
+AFTER_HOURS_FLAG = "unusual_hour"
 
 
 @dataclass
@@ -28,6 +35,7 @@ class Candidate:
     flags: list[str] = field(default_factory=list)
     wall_start: str | None = None
     wall_end: str | None = None
+    severity: int = 1
 
     @property
     def duration_s(self) -> float:
@@ -35,6 +43,33 @@ class Candidate:
 
     def to_dict(self) -> dict:
         return {**asdict(self), "duration_s": self.duration_s}
+
+
+def candidate_severity(c: Candidate) -> int:
+    """Severity 1-5 from fixed rules, so the same evidence always scores the same.
+
+    Start at 1 (routine), then add one point for each:
+      +1  a person (rather than only a vehicle)
+      +1  on scene for 30 s or more       (+1 more at 120 s or more)
+      +1  a group of 3 or more people
+      +1  after hours (needs the recording start time)
+      +1  a person still present when the footage ends (situation unresolved)
+    capped at 5.
+    """
+    score = 1
+    if c.label == "person":
+        score += 1
+    if c.duration_s >= 30:
+        score += 1
+    if c.duration_s >= 120:
+        score += 1
+    if "group" in c.flags:
+        score += 1
+    if AFTER_HOURS_FLAG in c.flags:
+        score += 1
+    if c.label == "person" and "present_at_end" in c.flags:
+        score += 1
+    return min(score, 5)
 
 
 def _windows(timestamps: list[float], merge_gap_s: float) -> list[list[float]]:
@@ -104,12 +139,77 @@ def group_events(
             if recording_start is not None:
                 start = recording_start + timedelta(seconds=c.start_s)
                 end = recording_start + timedelta(seconds=c.end_s)
-                c.wall_start, c.wall_end = start.isoformat(), end.isoformat()
+                c.wall_start, c.wall_end = start.isoformat(timespec="seconds"), end.isoformat(timespec="seconds")
                 if _in_quiet_hours(start, quiet_hours) or _in_quiet_hours(end, quiet_hours):
-                    c.flags.append("unusual_hour")
+                    c.flags.append(AFTER_HOURS_FLAG)
+            c.severity = candidate_severity(c)
             candidates.append(c)
 
     candidates.sort(key=lambda c: (c.start_s, c.label))
     for i, c in enumerate(candidates, start=1):
         c.id = f"C{i}"
     return candidates
+
+
+@dataclass
+class IncidentGroup:
+    """One incident: candidates that overlap in time, treated as one situation."""
+
+    id: str
+    candidates: list[Candidate]
+
+    @property
+    def start_s(self) -> float:
+        return min(c.start_s for c in self.candidates)
+
+    @property
+    def end_s(self) -> float:
+        return max(c.end_s for c in self.candidates)
+
+    @property
+    def severity(self) -> int:
+        return max(c.severity for c in self.candidates)
+
+    @property
+    def after_hours(self) -> bool:
+        return any(AFTER_HOURS_FLAG in c.flags for c in self.candidates)
+
+    @property
+    def labels(self) -> list[str]:
+        return sorted({c.label for c in self.candidates})
+
+    @property
+    def wall_start(self) -> str | None:
+        return min(c.wall_start for c in self.candidates) if self.candidates[0].wall_start else None
+
+    @property
+    def wall_end(self) -> str | None:
+        return max(c.wall_end for c in self.candidates) if self.candidates[0].wall_end else None
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "start_s": self.start_s,
+            "end_s": self.end_s,
+            "wall_start": self.wall_start,
+            "wall_end": self.wall_end,
+            "severity": self.severity,
+            "after_hours": self.after_hours,
+            "labels": self.labels,
+            "candidate_ids": [c.id for c in self.candidates],
+        }
+
+
+def group_incidents(candidates: list[Candidate], join_gap_s: float = 2.0) -> list[IncidentGroup]:
+    """Merge candidates whose time windows overlap (or are within ``join_gap_s``) into incidents.
+
+    E.g. a person and a bicycle seen together become one incident. Deterministic:
+    the same candidates always produce the same incidents, in start-time order.
+    """
+    groups: list[list[Candidate]] = []
+    for c in sorted(candidates, key=lambda c: (c.start_s, c.id)):
+        if groups and c.start_s <= max(x.end_s for x in groups[-1]) + join_gap_s:
+            groups[-1].append(c)
+        else:
+            groups.append([c])
+    return [IncidentGroup(id=f"I{i}", candidates=g) for i, g in enumerate(groups, start=1)]

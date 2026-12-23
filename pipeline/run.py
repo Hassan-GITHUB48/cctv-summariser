@@ -27,6 +27,11 @@ log = logging.getLogger(__name__)
 StatusCallback = Callable[[str], None]
 
 
+def camera_clock(moment: datetime | None) -> datetime | None:
+    """The recording start as the camera's local clock reading: any time zone is dropped, not converted."""
+    return moment.replace(tzinfo=None) if moment is not None else None
+
+
 @contextmanager
 def timed(timings: dict[str, float], stage: str) -> Iterator[None]:
     """Record the wall-clock duration of the enclosed block in ``timings[stage]``."""
@@ -57,6 +62,7 @@ def run_pipeline(
     """
     job_id = job_id or uuid.uuid4().hex[:8]
     job_dir = out_root / job_id
+    recording_start = camera_clock(recording_start)
     status = on_status or (lambda _: None)
     timings: dict[str, float] = {}
     if with_report:
@@ -79,11 +85,13 @@ def run_pipeline(
         "max_gap_s": max_gap_s if sampling == "hybrid" else None,
     }
     candidates = incidents.group_events(events, meta.duration_s, recording_start=recording_start)
+    groups = incidents.group_incidents(candidates)
     result = {
         "job_id": job_id,
         "source": str(video),
         "source_meta": meta.to_dict(),
         "sampling": sampling_info,
+        "recording_start": recording_start.isoformat(timespec="seconds") if recording_start else None,
         "conf_threshold": conf,
         "timings_s": timings,
         "keyframes": [k.to_dict() for k in frames],
@@ -94,7 +102,7 @@ def run_pipeline(
     if with_report:
         status("reporting")
         with timed(timings, "report"):
-            rep, model = report.generate_report(candidates, meta.to_dict(), sampling_info)
+            rep, model = report.generate_report(groups, meta.to_dict(), sampling_info, recording_start)
         result["report"] = {"model": model, **rep.model_dump()}
 
     (job_dir / "events.json").write_text(json.dumps(result, indent=2))
@@ -110,6 +118,8 @@ def run_with_db(conn: psycopg.Connection, job_id: str, video: Path, create_job: 
     """
     if create_job:
         db.create_job(conn, job_id, str(video))
+    if (start := kwargs.get("recording_start")) is not None:
+        db.update_job(conn, job_id, recording_start=camera_clock(start))
     current = {"stage": None}
 
     def on_status(stage: str) -> None:
@@ -141,6 +151,18 @@ def _mmss(seconds: float) -> str:
     return f"{int(seconds) // 60:02d}:{int(seconds) % 60:02d}"
 
 
+def _span(a: str, b: str) -> str:
+    return a if a == b else f"{a}-{b}"
+
+
+def incident_time(inc: dict) -> str:
+    """'23:58:42-23:58:46 (00:02-00:06)' with clock times, else '00:02-00:06'; one moment shows once."""
+    video = _span(_mmss(inc["start_s"]), _mmss(inc["end_s"]))
+    if not inc.get("wall_start"):
+        return video
+    return f"{_span(inc['wall_start'][11:19], inc['wall_end'][11:19])} ({video})"
+
+
 def print_summary(result: dict, out_root: Path) -> None:
     """Print a human-readable summary of a pipeline result to stdout."""
     meta = result["source_meta"]
@@ -160,6 +182,8 @@ def print_summary(result: dict, out_root: Path) -> None:
         + (", ".join(f"{label}={n}" for label, n in counts.most_common()) or "none")
     )
     print(f"  Candidates: {len(result['candidates'])}")
+    if result["recording_start"]:
+        print(f"  Recorded:   {result['recording_start'].replace('T', ' ')}")
     print(
         "  Timings:    "
         + ", ".join(f"{k} {v:.2f}s" for k, v in result["timings_s"].items())
@@ -168,10 +192,9 @@ def print_summary(result: dict, out_root: Path) -> None:
     if rep := result["report"]:
         print(f"\n  Report ({rep['model']}): {rep['summary']}")
         for inc in rep["incidents"]:
-            print(
-                f"   [sev {inc['severity']}] {_mmss(inc['start_s'])}-{_mmss(inc['end_s'])} "
-                f"{inc['title']} -> {inc['recommended_action']}"
-            )
+            when = incident_time(inc)
+            tag = " [after hours]" if inc["after_hours"] else ""
+            print(f"   [sev {inc['severity']}] {when} {inc['title']}{tag} -> {inc['recommended_action']}")
     print(f"\n  Output:     {out_root / result['job_id'] / 'events.json'}\n")
 
 

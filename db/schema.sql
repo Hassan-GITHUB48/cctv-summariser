@@ -15,6 +15,8 @@ CREATE TABLE IF NOT EXISTS jobs (
 
 -- Added in Phase 3; ALTER keeps existing databases in sync.
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS failed_stage TEXT;
+-- Camera-local wall-clock start of the recording (no time zone: it's what the camera clock read).
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS recording_start TIMESTAMP;
 
 CREATE TABLE IF NOT EXISTS events (
     id           BIGSERIAL PRIMARY KEY,

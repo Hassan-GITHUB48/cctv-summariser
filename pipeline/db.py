@@ -13,7 +13,7 @@ from psycopg.types.json import Jsonb
 
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / "db" / "schema.sql"
 JOB_STATUSES = ("queued", "ingesting", "keyframes", "detecting", "reporting", "done", "failed")
-_UPDATABLE = {"status", "error", "failed_stage", "meta", "sampling", "timings"}
+_UPDATABLE = {"status", "error", "failed_stage", "recording_start", "meta", "sampling", "timings"}
 _JSON_COLUMNS = {"meta", "sampling", "timings"}
 
 
@@ -101,6 +101,17 @@ def save_report(conn: psycopg.Connection, job_id: str, model: str, summary: str,
 def get_job(conn: psycopg.Connection, job_id: str) -> dict | None:
     """Return the job row or ``None``."""
     return conn.execute("SELECT * FROM jobs WHERE id = %s", (job_id,)).fetchone()
+
+
+def list_jobs(conn: psycopg.Connection, limit: int = 20) -> list[dict]:
+    """Most recent jobs first, with their incident count (0 when there is no report)."""
+    return conn.execute(
+        "SELECT j.id, j.source, j.status, j.created_at, j.updated_at,"
+        " COALESCE(jsonb_array_length(r.incidents), 0) AS incident_count"
+        " FROM jobs j LEFT JOIN reports r ON r.job_id = j.id"
+        " ORDER BY j.created_at DESC LIMIT %s",
+        (limit,),
+    ).fetchall()
 
 
 def get_events(conn: psycopg.Connection, job_id: str) -> list[dict]:
