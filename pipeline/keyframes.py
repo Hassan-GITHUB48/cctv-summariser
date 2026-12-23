@@ -76,18 +76,29 @@ def _fps_and_count(video: Path) -> tuple[float, int]:
         cap.release()
 
 
+# Seeking restarts decoding at the previous H.264 keyframe (x264 places one at least every 250
+# frames), so it only beats decoding forward when the next wanted frame is further away than that.
+SEEK_THRESHOLD = 250
+
+
 def save_frames(video: Path, indices: list[int], out_dir: Path) -> list[Keyframe]:
-    """Decode the given frame indices from ``video`` and save them as JPEGs."""
+    """Decode the given frame indices from ``video`` and save them as JPEGs, in one forward pass."""
     out_dir.mkdir(parents=True, exist_ok=True)
     cap = cv2.VideoCapture(str(video))
     if not cap.isOpened():
         raise RuntimeError(f"OpenCV could not open {video}")
     fps = cap.get(cv2.CAP_PROP_FPS)
     keyframes: list[Keyframe] = []
+    position = 0  # index of the next frame the decoder will return
     try:
         for idx in sorted(set(indices)):
-            cap.set(cv2.CAP_PROP_POS_FRAMES, idx)  # seeks to nearest keyframe, then decodes forward
+            if idx - position > SEEK_THRESHOLD:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+            else:
+                for _ in range(idx - position):
+                    cap.grab()  # decode without the cost of converting to an image
             ok, frame = cap.read()
+            position = idx + 1
             if not ok:
                 log.warning("Could not read frame %d from %s", idx, video.name)
                 continue
