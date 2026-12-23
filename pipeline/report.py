@@ -173,22 +173,28 @@ def merge(groups: list[IncidentGroup], llm: LLMReport) -> IncidentReport:
 
 
 def _call_llm(client: anthropic.Anthropic, model: str, prompt: str) -> LLMReport:
+    """One LLM call. Raises ReportError on a refusal, ValueError on output worth retrying.
+
+    Uses ``create`` rather than ``parse`` because ``parse`` validates the JSON before the stop
+    reason can be checked, so a refusal partway through would look like invalid JSON.
+    """
     kwargs: dict[str, Any] = {}
     if fallbacks := os.getenv("ANTHROPIC_FALLBACKS", "default"):
         kwargs = {"betas": [FALLBACK_BETA], "fallbacks": fallbacks}
-    response = client.beta.messages.parse(
+    response = client.beta.messages.create(
         model=model,
         max_tokens=16000,
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": prompt}],
-        output_format=LLMReport,  # schema-constrained output, validated by Pydantic
+        output_config={"format": {"type": "json_schema", "schema": anthropic.transform_schema(LLMReport)}},
         **kwargs,
     )
     if response.stop_reason == "refusal":
         raise ReportError("Model declined to produce a report")
-    if response.stop_reason == "max_tokens" or response.parsed_output is None:
+    texts = [block.text for block in response.content if block.type == "text"]
+    if response.stop_reason != "end_turn" or not texts:  # e.g. max_tokens, schema_enforcement_failed
         raise ValueError(f"Incomplete response (stop_reason={response.stop_reason})")
-    return response.parsed_output
+    return LLMReport.model_validate_json(texts[-1])
 
 
 def generate_report(
@@ -203,7 +209,7 @@ def generate_report(
 
     Returns the final report (rule-computed facts + LLM text) and the model name used.
     """
-    model = model or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+    model = model or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-6")
     if not groups:  # nothing to analyse: skip the API call entirely
         return IncidentReport(summary="No people or vehicles were detected in the footage.", incidents=[]), model
 

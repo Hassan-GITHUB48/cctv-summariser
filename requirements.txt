@@ -5,7 +5,7 @@ opencv-python-headless>=4.10
 
 # Storage + LLM report
 psycopg[binary]>=3.2,<4
-anthropic>=2.9,<3
+anthropic>=2.25,<3
 pydantic>=2.7,<3
 python-dotenv>=1.0
 

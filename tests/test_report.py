@@ -1,5 +1,6 @@
 """Report generation tests with a fake Anthropic client (no network, no cost)."""
 
+import json
 from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
@@ -7,7 +8,7 @@ from typing import Any
 import pytest
 
 from pipeline.incidents import group_events, group_incidents
-from pipeline.report import LLMReport, ReportError, build_payload, generate_report
+from pipeline.report import ReportError, build_payload, generate_report
 
 META = {"duration_s": 60.0}
 SAMPLING = {"mode": "hybrid", "max_gap_s": 2.0}
@@ -51,22 +52,24 @@ TEXT = {
 }
 
 
+def reply(text: str, stop_reason: str = "end_turn") -> SimpleNamespace:
+    return SimpleNamespace(stop_reason=stop_reason, content=[SimpleNamespace(type="text", text=text)])
+
+
 class FakeClient:
-    """Mimics ``client.beta.messages.parse``; each call returns the next scripted reply."""
+    """Mimics ``client.beta.messages.create``; each call returns the next scripted reply."""
 
     def __init__(self, *replies: Any) -> None:
         self.replies = list(replies)
         self.calls: list[dict] = []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self._parse))
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
 
-    def _parse(self, **kwargs: Any) -> SimpleNamespace:
+    def _create(self, **kwargs: Any) -> SimpleNamespace:
         self.calls.append(kwargs)
-        reply = self.replies.pop(0)
-        if isinstance(reply, str):  # raw text: validate like the SDK does (raises on bad JSON)
-            return SimpleNamespace(stop_reason="end_turn", parsed_output=LLMReport.model_validate_json(reply))
-        if isinstance(reply, SimpleNamespace):
-            return reply
-        return SimpleNamespace(stop_reason="end_turn", parsed_output=LLMReport.model_validate(reply))
+        r = self.replies.pop(0)
+        if isinstance(r, SimpleNamespace):  # full response, e.g. a non-end_turn stop reason
+            return r
+        return reply(r if isinstance(r, str) else json.dumps(r))
 
 
 def generate(client: FakeClient, groups=GROUPS):
@@ -78,7 +81,13 @@ def test_report_combines_rule_facts_with_llm_text() -> None:
     report, model = generate(client)
     first, second = report.incidents
     assert model == "m" and len(client.calls) == 1
-    assert client.calls[0]["output_format"] is LLMReport
+    schema = client.calls[0]["output_config"]["format"]["schema"]
+    assert set(schema["$defs"]["IncidentText"]["properties"]) == {
+        "incident_id",
+        "title",
+        "description",
+        "recommended_action",
+    }  # no severity, time or grouping fields for the LLM to fill
     assert (first.incident_id, first.title, first.severity) == ("I1", "Person lingering", 4)
     assert (first.wall_start, first.wall_end) == ("2026-11-16T23:58:50", "2026-11-16T23:59:24")
     assert first.after_hours and first.labels == ["person"] and first.candidate_ids == ["C1"]
@@ -137,8 +146,25 @@ def test_rejects_incomplete_or_invented_incidents(incidents: list[dict]) -> None
     assert len(client.calls) == 2
 
 
-def test_refusal_is_not_retried() -> None:
-    client = FakeClient(SimpleNamespace(stop_reason="refusal", parsed_output=None))
+@pytest.mark.parametrize("stop_reason", ["max_tokens", "schema_enforcement_failed"])
+def test_early_stop_is_retried_once(stop_reason: str) -> None:
+    client = FakeClient(reply('{"summary": "cut', stop_reason), TEXT)
+    report, _ = generate(client)
+    assert len(client.calls) == 2 and len(report.incidents) == 2
+    assert stop_reason in client.calls[1]["messages"][0]["content"]
+
+
+def test_schema_enforcement_failure_twice_fails_cleanly() -> None:
+    failed = SimpleNamespace(stop_reason="schema_enforcement_failed", content=[])
+    client = FakeClient(failed, failed)
+    with pytest.raises(ReportError, match="schema_enforcement_failed"):
+        generate(client)
+    assert len(client.calls) == 2
+
+
+@pytest.mark.parametrize("text", ["", '{"summary": "cut off mid-JSON'])
+def test_refusal_is_not_retried(text: str) -> None:
+    client = FakeClient(reply(text, "refusal"))
     with pytest.raises(ReportError, match="declined"):
         generate(client)
     assert len(client.calls) == 1
