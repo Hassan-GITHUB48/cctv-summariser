@@ -1,9 +1,12 @@
 import type { DetectionEvent, JobStatus, Report } from '../api'
-import { timeRange } from './format'
+import { formatLocalWithZone, formatRecorded, incidentTime } from './format'
 import { severityStyle } from './severity'
 
-/** Render a job's report as a self-contained Markdown document. */
-export function reportToMarkdown(job: JobStatus, report: Report, events: DetectionEvent[]): string {
+/**
+ * Render a job's report as a self-contained Markdown document. "Generated" is shown in the
+ * viewer's local time zone (``timeZone`` overrides it, for tests).
+ */
+export function reportToMarkdown(job: JobStatus, report: Report, events: DetectionEvent[], timeZone?: string): string {
   const counts = new Map<string, number>()
   for (const e of events) counts.set(e.label, (counts.get(e.label) ?? 0) + 1)
   const meta = job.meta
@@ -13,7 +16,8 @@ export function reportToMarkdown(job: JobStatus, report: Report, events: Detecti
     `# Incident report: ${job.source}`,
     '',
     `- **Job:** ${job.job_id}`,
-    `- **Generated:** ${new Date(report.created_at).toISOString()} by ${report.model}`,
+    job.recording_start ? `- **Recorded:** ${formatRecorded(job.recording_start)} (camera time)` : null,
+    `- **Generated:** ${formatLocalWithZone(report.created_at, timeZone)} by ${report.model}`,
     meta ? `- **Video:** ${meta.duration_s.toFixed(1)}s, ${meta.width}x${meta.height}, ${meta.fps} fps` : null,
     `- **Detections:** ${[...counts].map(([label, n]) => `${label} ${n}`).join(', ') || 'none'}`,
     '',
@@ -27,9 +31,9 @@ export function reportToMarkdown(job: JobStatus, report: Report, events: Detecti
   if (incidents.length === 0) lines.push('No incidents.', '')
   for (const inc of incidents) {
     lines.push(
-      `### [${timeRange(inc.start_s, inc.end_s)}] ${inc.title}`,
+      `### [${incidentTime(inc)}] ${inc.title}`,
       '',
-      `**Severity:** ${inc.severity}/5 (${severityStyle(inc.severity).label})  `,
+      `**Severity:** ${inc.severity}/5 (${severityStyle(inc.severity).label})${inc.after_hours ? ' · After hours' : ''}  `,
       `**Recommended action:** ${inc.recommended_action}`,
       '',
       inc.description,

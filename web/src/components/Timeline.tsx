@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { DetectionEvent, Incident } from '../api'
 import { classColor, orderedLabels } from '../lib/classes'
-import { mmss, timeRange } from '../lib/format'
+import { incidentTime, mmss } from '../lib/format'
 import { severityStyle } from '../lib/severity'
 import { markersByLabel, ticks } from '../lib/timeline'
 
@@ -77,12 +77,12 @@ export function Timeline({ duration, events, incidents, currentTime, onSeek }: P
                 <button
                   key={i}
                   type="button"
-                  aria-label={`Incident ${inc.title}, severity ${inc.severity}, at ${timeRange(inc.start_s, inc.end_s)}`}
+                  aria-label={`Incident ${inc.title}, severity ${inc.severity}, at ${incidentTime(inc)}`}
                   onClick={(e) => {
                     e.stopPropagation()
                     onSeek(inc.start_s)
                   }}
-                  onMouseEnter={() => setTip({ x: ((inc.start_s + inc.end_s) / 2 / duration) * 100, lane: 0, text: `S${inc.severity} ${sev.label} · ${timeRange(inc.start_s, inc.end_s)} · ${inc.title}` })}
+                  onMouseEnter={() => setTip({ x: ((inc.start_s + inc.end_s) / 2 / duration) * 100, lane: 0, text: `S${inc.severity} ${sev.label} · ${incidentTime(inc)} · ${inc.title}${inc.after_hours ? ' · after hours' : ''}` })}
                   className="absolute top-1/2 h-4 min-w-2 -translate-y-1/2 rounded-sm border border-bg/60 focus-visible:outline-2 focus-visible:outline-ink"
                   style={{ left: pct(inc.start_s), width: `calc(${pct(inc.end_s)} - ${pct(inc.start_s)})`, background: sev.color }}
                 />

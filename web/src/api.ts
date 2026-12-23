@@ -30,6 +30,7 @@ export interface JobStatus {
   status: JobState
   error: string | null
   failed_stage: StageName | null
+  recording_start: string | null // camera-local clock time, no time zone, e.g. "2026-11-16T23:58:40"
   progress: number
   stages: { name: StageName; state: StageState }[]
   meta: VideoMeta | null
@@ -49,13 +50,18 @@ export interface DetectionEvent {
 }
 
 export interface Incident {
+  incident_id: string
   start_s: number
   end_s: number
+  wall_start: string | null // camera-local clock time when the recording start is known
+  wall_end: string | null
+  severity: number // computed by rules, not by the LLM
+  after_hours: boolean
+  labels: string[]
+  candidate_ids: string[]
   title: string
   description: string
-  severity: number
   recommended_action: string
-  candidate_ids: string[]
 }
 
 export interface Report {

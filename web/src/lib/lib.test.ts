@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { JobStatus, Report } from '../api'
 import { orderedLabels } from './classes'
-import { mmss, relativeTime, timeRange } from './format'
+import { clockTime, formatLocalWithZone, formatRecorded, incidentTime, mmss, relativeTime, timeRange } from './format'
 import { reportToMarkdown } from './markdown'
 import { severityStyle } from './severity'
 import { markersByLabel, ticks } from './timeline'
@@ -12,6 +12,24 @@ describe('format', () => {
     expect(mmss(75.9)).toBe('01:15')
     expect(timeRange(18, 18.4)).toBe('00:18')
     expect(timeRange(40.9, 48.9)).toBe('00:40–00:48')
+  })
+  it('formats incident times with clock time first when known', () => {
+    const base = { start_s: 2, end_s: 6, wall_start: null, wall_end: null }
+    expect(incidentTime(base)).toBe('00:02–00:06')
+    expect(incidentTime({ ...base, wall_start: '2026-11-16T23:55:02', wall_end: '2026-11-16T23:55:06' })).toBe(
+      '23:55:02–23:55:06 (00:02–00:06)',
+    )
+    expect(incidentTime({ start_s: 18, end_s: 18, wall_start: '2026-11-16T23:58:58', wall_end: '2026-11-16T23:58:58' })).toBe(
+      '23:58:58 (00:18)',
+    )
+    expect(clockTime('2026-11-17T00:00:04')).toBe('00:00:04') // across midnight
+  })
+  it('shows the recording start as camera time, without time-zone conversion', () => {
+    expect(formatRecorded('2026-11-16T23:58:40')).toBe('16 Nov 2026, 23:58:40')
+  })
+  it('shows generated time in a local time zone with its name', () => {
+    expect(formatLocalWithZone('2026-11-17T10:00:00+00:00', 'Europe/London')).toBe('17 Nov 2026, 10:00:00 GMT')
+    expect(formatLocalWithZone('2026-07-01T10:00:00Z', 'Europe/London')).toBe('1 Jul 2026, 11:00:00 BST')
   })
   it('formats relative time', () => {
     const now = new Date('2026-11-17T12:00:00Z')
@@ -33,20 +51,29 @@ describe('severity', () => {
 })
 
 describe('reportToMarkdown', () => {
-  const job = { job_id: 'abc', source: 'clip.mp4', meta: { duration_s: 53.9, width: 768, height: 432, fps: 12 } } as JobStatus
+  const job = {
+    job_id: 'abc',
+    source: 'clip.mp4',
+    recording_start: '2026-11-16T23:58:40',
+    meta: { duration_s: 53.9, width: 768, height: 432, fps: 12 },
+  } as JobStatus
   const report: Report = {
     job_id: 'abc', model: 'claude-sonnet-5-5', summary: 'Quiet night.', created_at: '2026-11-17T10:00:00Z',
     incidents: [
-      { start_s: 40, end_s: 48, title: 'Late', description: 'B', severity: 3, recommended_action: 'Review', candidate_ids: ['C2'] },
-      { start_s: 2, end_s: 6, title: 'Early', description: 'A', severity: 1, recommended_action: 'None', candidate_ids: ['C1'] },
+      { incident_id: 'I2', start_s: 40, end_s: 48, wall_start: '2026-11-16T23:59:20', wall_end: '2026-11-16T23:59:28', severity: 3, after_hours: true, labels: ['person'], title: 'Late', description: 'B', recommended_action: 'Review', candidate_ids: ['C2'] },
+      { incident_id: 'I1', start_s: 2, end_s: 6, wall_start: '2026-11-16T23:58:42', wall_end: '2026-11-16T23:58:46', severity: 1, after_hours: false, labels: ['car'], title: 'Early', description: 'A', recommended_action: 'None', candidate_ids: ['C1'] },
     ],
   }
   it('renders incidents in time order with severity labels', () => {
-    const md = reportToMarkdown(job, report, [{ label: 'person' }, { label: 'person' }] as never)
+    const md = reportToMarkdown(job, report, [{ label: 'person' }, { label: 'person' }] as never, 'Europe/London')
     expect(md).toContain('# Incident report: clip.mp4')
     expect(md).toContain('**Detections:** person 2')
     expect(md.indexOf('Early')).toBeLessThan(md.indexOf('Late'))
-    expect(md).toContain('**Severity:** 3/5 (Medium)')
+    expect(md).toContain('**Recorded:** 16 Nov 2026, 23:58:40 (camera time)')
+    expect(md).toContain('**Generated:** 17 Nov 2026, 10:00:00 GMT by claude-sonnet-5-5')
+    expect(md).toContain('### [23:59:20–23:59:28 (00:40–00:48)] Late')
+    expect(md).toContain('**Severity:** 3/5 (Medium) · After hours')
+    expect(md).toContain('**Severity:** 1/5 (Low)  ')
   })
 })
 

@@ -8,6 +8,7 @@ import { Button, EmptyState, ErrorPanel, Panel, Skeleton, Spinner } from '../com
 import { StatusPill } from '../components/StatusPill'
 import { Timeline } from '../components/Timeline'
 import { useJob } from '../hooks/useJob'
+import { formatLocalWithZone, formatRecorded } from '../lib/format'
 import { downloadText, reportToMarkdown } from '../lib/markdown'
 
 const STAGE_TITLE: Record<string, string> = {
@@ -127,6 +128,18 @@ function ResultsView({ job, events, report }: { job: JobStatus; events: Detectio
         <Panel title="Incident report" aside={report && <span className="font-mono text-[11px] text-ink-3">{report.model}</span>}>
           {report ? (
             <div className="space-y-4 p-4">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-[11.5px]">
+                {job.recording_start && (
+                  <>
+                    <dt className="text-ink-3">Recorded</dt>
+                    <dd className="text-ink-2">
+                      {formatRecorded(job.recording_start)} <span className="text-ink-3">(camera time)</span>
+                    </dd>
+                  </>
+                )}
+                <dt className="text-ink-3">Generated</dt>
+                <dd className="text-ink-2">{formatLocalWithZone(report.created_at)}</dd>
+              </dl>
               <p className="leading-relaxed text-ink-2">{report.summary}</p>
               {incidents.length === 0 ? (
                 <EmptyState title="No incidents" body="The footage contains nothing that needs attention." />
