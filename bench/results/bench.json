@@ -1,0 +1,948 @@
+{
+  "date": "2026-12-24",
+  "repeats": 3,
+  "rest_s": 15,
+  "gpu": "mps",
+  "machine": {
+    "chip": "Apple M4",
+    "model": "Mac16,12",
+    "cores": 10,
+    "performance_cores": 4,
+    "memory_gb": 16,
+    "os": "macOS 26.6.2",
+    "power": "battery",
+    "load_before": 6.22,
+    "python": "3.11.18",
+    "torch": "2.15.0",
+    "ultralytics": "8.4.215",
+    "opencv-python-headless": "5.0.0.93",
+    "scenedetect": "0.7.3",
+    "anthropic": "2.25.0"
+  },
+  "clips": {
+    "parking lot": {
+      "scene": "occasional people, a bicycle and cars",
+      "credit": "Intel IoT DevKit, CC BY 4.0",
+      "url": "https://github.com/intel-iot-devkit/sample-videos/raw/master/person-bicycle-car-detection.mp4",
+      "fps": 12.0,
+      "frames": 647,
+      "configs": {
+        "scene": {
+          "frames": 1,
+          "detections": 1,
+          "keyframes_s": [
+            0.145,
+            0.183,
+            0.144
+          ],
+          "detect_s": [
+            0.019,
+            0.024,
+            0.018
+          ],
+          "total_s": [
+            0.164,
+            0.207,
+            0.162
+          ],
+          "found_of_visible_0.5s": [
+            1,
+            9
+          ],
+          "found_of_visible_2s": [
+            1,
+            6
+          ]
+        },
+        "interval": {
+          "frames": 27,
+          "detections": 12,
+          "keyframes_s": [
+            0.071,
+            0.085,
+            0.075
+          ],
+          "detect_s": [
+            0.384,
+            0.443,
+            0.406
+          ],
+          "total_s": [
+            0.454,
+            0.529,
+            0.48
+          ],
+          "found_of_visible_0.5s": [
+            8,
+            9
+          ],
+          "found_of_visible_2s": [
+            6,
+            6
+          ]
+        },
+        "hybrid": {
+          "frames": 28,
+          "detections": 15,
+          "keyframes_s": [
+            0.212,
+            0.255,
+            0.236
+          ],
+          "detect_s": [
+            0.389,
+            0.451,
+            0.422
+          ],
+          "total_s": [
+            0.601,
+            0.706,
+            0.659
+          ],
+          "found_of_visible_0.5s": [
+            8,
+            9
+          ],
+          "found_of_visible_2s": [
+            6,
+            6
+          ]
+        },
+        "every frame": {
+          "frames": 647,
+          "detections": 310,
+          "keyframes_s": [
+            0.468,
+            0.562,
+            0.527
+          ],
+          "detect_s": [
+            8.734,
+            9.598,
+            10.471
+          ],
+          "total_s": [
+            9.203,
+            10.16,
+            10.999
+          ],
+          "found_of_visible_0.5s": [
+            9,
+            9
+          ],
+          "found_of_visible_2s": [
+            6,
+            6
+          ]
+        },
+        "decoders": {
+          "frames": 27,
+          "detections": 0,
+          "seek_s": [
+            0.379,
+            0.397,
+            0.428
+          ],
+          "forward_s": [
+            0.077,
+            0.077,
+            0.087
+          ],
+          "total_s": [
+            0.456,
+            0.474,
+            0.514
+          ]
+        },
+        "2 workers": {
+          "frames": 647,
+          "detections": 310,
+          "startup_s": [
+            2.031,
+            2.041,
+            3.243
+          ],
+          "total_s": [
+            7.607,
+            7.509,
+            7.821
+          ]
+        },
+        "4 workers": {
+          "frames": 647,
+          "detections": 310,
+          "startup_s": [
+            2.325,
+            3.141,
+            2.341
+          ],
+          "total_s": [
+            6.991,
+            7.09,
+            7.279
+          ]
+        },
+        "8 workers": {
+          "frames": 647,
+          "detections": 310,
+          "startup_s": [
+            4.383,
+            3.541,
+            3.66
+          ],
+          "total_s": [
+            7.881,
+            8.53,
+            7.531
+          ]
+        },
+        "gpu": {
+          "frames": 647,
+          "detections": 310,
+          "keyframes_s": [
+            0.477,
+            0.509,
+            0.474
+          ],
+          "detect_s": [
+            3.676,
+            3.677,
+            3.64
+          ],
+          "total_s": [
+            4.153,
+            4.186,
+            4.114
+          ],
+          "found_of_visible_0.5s": [
+            9,
+            9
+          ],
+          "found_of_visible_2s": [
+            6,
+            6
+          ]
+        }
+      },
+      "interval_recall_by_offset": {
+        "0.5s": [
+          0.889,
+          0.889,
+          0.556,
+          0.889,
+          0.889,
+          0.889,
+          0.889,
+          0.889,
+          0.889,
+          0.889,
+          0.889,
+          0.889,
+          0.778,
+          0.778,
+          0.889,
+          1.0,
+          0.778,
+          0.889,
+          0.889,
+          0.778,
+          0.889,
+          0.889,
+          0.889,
+          0.889
+        ],
+        "2s": [
+          1.0,
+          1.0,
+          0.833,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          0.833,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "source": {
+        "duration_s": 53.916667,
+        "fps": 12.0,
+        "width": 768,
+        "height": 432,
+        "codec": "h264"
+      },
+      "ingest_s": [
+        0.416,
+        0.414,
+        0.425
+      ],
+      "report": {
+        "model": "claude-sonnet-5-6",
+        "incidents": 4,
+        "report_s": [
+          6.848,
+          5.704,
+          6.748,
+          6.978,
+          6.112,
+          6.347
+        ]
+      }
+    },
+    "busy street": {
+      "scene": "dense traffic and pedestrians (Market Street, San Francisco)",
+      "credit": "YouTube user \"Editor\" via Wikimedia Commons, CC BY 3.0",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/70/Street_traffic.webm",
+      "fps": 30.0,
+      "frames": 1050,
+      "configs": {
+        "scene": {
+          "frames": 1,
+          "detections": 3,
+          "keyframes_s": [
+            0.675,
+            0.805,
+            0.6
+          ],
+          "detect_s": [
+            0.021,
+            0.023,
+            0.021
+          ],
+          "total_s": [
+            0.696,
+            0.828,
+            0.621
+          ],
+          "found_of_visible_0.5s": [
+            3,
+            60
+          ],
+          "found_of_visible_2s": [
+            3,
+            38
+          ]
+        },
+        "interval": {
+          "frames": 18,
+          "detections": 98,
+          "keyframes_s": [
+            0.427,
+            0.471,
+            0.395
+          ],
+          "detect_s": [
+            0.343,
+            0.335,
+            0.307
+          ],
+          "total_s": [
+            0.771,
+            0.806,
+            0.702
+          ],
+          "found_of_visible_0.5s": [
+            44,
+            60
+          ],
+          "found_of_visible_2s": [
+            35,
+            38
+          ]
+        },
+        "hybrid": {
+          "frames": 18,
+          "detections": 105,
+          "keyframes_s": [
+            1.056,
+            1.153,
+            1.006
+          ],
+          "detect_s": [
+            0.309,
+            0.328,
+            0.313
+          ],
+          "total_s": [
+            1.366,
+            1.481,
+            1.319
+          ],
+          "found_of_visible_0.5s": [
+            47,
+            60
+          ],
+          "found_of_visible_2s": [
+            36,
+            38
+          ]
+        },
+        "every frame": {
+          "frames": 1050,
+          "detections": 5973,
+          "keyframes_s": [
+            2.536,
+            2.565,
+            2.517
+          ],
+          "detect_s": [
+            17.076,
+            17.163,
+            16.976
+          ],
+          "total_s": [
+            19.612,
+            19.728,
+            19.493
+          ],
+          "found_of_visible_0.5s": [
+            60,
+            60
+          ],
+          "found_of_visible_2s": [
+            38,
+            38
+          ]
+        },
+        "decoders": {
+          "frames": 18,
+          "detections": 0,
+          "seek_s": [
+            0.983,
+            1.076,
+            1.015
+          ],
+          "forward_s": [
+            0.427,
+            0.461,
+            0.456
+          ],
+          "total_s": [
+            1.41,
+            1.536,
+            1.472
+          ]
+        },
+        "2 workers": {
+          "frames": 1050,
+          "detections": 5973,
+          "startup_s": [
+            2.074,
+            2.088,
+            2.076
+          ],
+          "total_s": [
+            14.967,
+            15.327,
+            15.779
+          ]
+        },
+        "4 workers": {
+          "frames": 1050,
+          "detections": 5973,
+          "startup_s": [
+            2.314,
+            3.277,
+            2.331
+          ],
+          "total_s": [
+            13.043,
+            14.429,
+            15.609
+          ]
+        },
+        "8 workers": {
+          "frames": 1050,
+          "detections": 5973,
+          "startup_s": [
+            3.553,
+            3.917,
+            3.59
+          ],
+          "total_s": [
+            18.749,
+            16.05,
+            17.159
+          ]
+        },
+        "gpu": {
+          "frames": 1050,
+          "detections": 5973,
+          "keyframes_s": [
+            2.516,
+            2.636,
+            2.612
+          ],
+          "detect_s": [
+            11.785,
+            11.72,
+            11.431
+          ],
+          "total_s": [
+            14.301,
+            14.357,
+            14.042
+          ],
+          "found_of_visible_0.5s": [
+            60,
+            60
+          ],
+          "found_of_visible_2s": [
+            38,
+            38
+          ]
+        }
+      },
+      "interval_recall_by_offset": {
+        "0.5s": [
+          0.733,
+          0.733,
+          0.75,
+          0.7,
+          0.75,
+          0.767,
+          0.7,
+          0.717,
+          0.733,
+          0.75,
+          0.75,
+          0.75,
+          0.783,
+          0.783,
+          0.767,
+          0.717,
+          0.717,
+          0.75,
+          0.767,
+          0.733,
+          0.75,
+          0.733,
+          0.733,
+          0.733,
+          0.767,
+          0.733,
+          0.733,
+          0.733,
+          0.717,
+          0.767,
+          0.683,
+          0.717,
+          0.733,
+          0.717,
+          0.7,
+          0.7,
+          0.767,
+          0.733,
+          0.733,
+          0.733,
+          0.717,
+          0.717,
+          0.7,
+          0.767,
+          0.767,
+          0.783,
+          0.783,
+          0.783,
+          0.767,
+          0.767,
+          0.783,
+          0.783,
+          0.817,
+          0.817,
+          0.8,
+          0.733,
+          0.733,
+          0.717,
+          0.683,
+          0.717
+        ],
+        "2s": [
+          0.921,
+          0.921,
+          0.921,
+          0.895,
+          0.895,
+          0.921,
+          0.895,
+          0.921,
+          0.921,
+          0.921,
+          0.921,
+          0.895,
+          0.895,
+          0.921,
+          0.895,
+          0.868,
+          0.868,
+          0.921,
+          0.974,
+          0.921,
+          0.921,
+          0.921,
+          0.947,
+          0.947,
+          0.947,
+          0.947,
+          0.921,
+          0.947,
+          0.921,
+          0.947,
+          0.921,
+          0.947,
+          0.974,
+          0.947,
+          0.947,
+          0.947,
+          0.974,
+          0.921,
+          0.947,
+          0.947,
+          0.921,
+          0.921,
+          0.921,
+          0.974,
+          0.974,
+          0.947,
+          0.947,
+          1.0,
+          0.947,
+          0.974,
+          0.974,
+          0.974,
+          0.974,
+          0.947,
+          0.947,
+          0.921,
+          0.921,
+          0.947,
+          0.868,
+          0.921
+        ]
+      },
+      "source": {
+        "duration_s": 35.004,
+        "fps": 30.0,
+        "width": 1920,
+        "height": 1080,
+        "codec": "vp8"
+      },
+      "ingest_s": [
+        2.385,
+        2.376,
+        2.411
+      ],
+      "report": {
+        "model": "claude-sonnet-5-6",
+        "incidents": 1,
+        "report_s": [
+          5.826,
+          5.528,
+          5.748,
+          5.612,
+          4.007,
+          4.101
+        ]
+      }
+    },
+    "mostly empty room": {
+      "scene": "a ceiling camera; people cross now and then",
+      "credit": "Intel IoT DevKit, CC BY 4.0",
+      "url": "https://github.com/intel-iot-devkit/sample-videos/raw/master/people-detection.mp4",
+      "fps": 12.0,
+      "frames": 596,
+      "configs": {
+        "scene": {
+          "frames": 1,
+          "detections": 0,
+          "keyframes_s": [
+            0.141,
+            0.142,
+            0.127
+          ],
+          "detect_s": [
+            0.018,
+            0.019,
+            0.018
+          ],
+          "total_s": [
+            0.159,
+            0.161,
+            0.145
+          ],
+          "found_of_visible_0.5s": [
+            0,
+            7
+          ],
+          "found_of_visible_2s": [
+            0,
+            7
+          ]
+        },
+        "interval": {
+          "frames": 25,
+          "detections": 18,
+          "keyframes_s": [
+            0.068,
+            0.067,
+            0.063
+          ],
+          "detect_s": [
+            0.367,
+            0.357,
+            0.357
+          ],
+          "total_s": [
+            0.435,
+            0.425,
+            0.421
+          ],
+          "found_of_visible_0.5s": [
+            7,
+            7
+          ],
+          "found_of_visible_2s": [
+            7,
+            7
+          ]
+        },
+        "hybrid": {
+          "frames": 26,
+          "detections": 18,
+          "keyframes_s": [
+            0.203,
+            0.196,
+            0.187
+          ],
+          "detect_s": [
+            0.376,
+            0.372,
+            0.366
+          ],
+          "total_s": [
+            0.579,
+            0.568,
+            0.553
+          ],
+          "found_of_visible_0.5s": [
+            7,
+            7
+          ],
+          "found_of_visible_2s": [
+            7,
+            7
+          ]
+        },
+        "every frame": {
+          "frames": 596,
+          "detections": 398,
+          "keyframes_s": [
+            0.492,
+            0.482,
+            0.492
+          ],
+          "detect_s": [
+            8.763,
+            8.159,
+            8.196
+          ],
+          "total_s": [
+            9.254,
+            8.641,
+            8.688
+          ],
+          "found_of_visible_0.5s": [
+            7,
+            7
+          ],
+          "found_of_visible_2s": [
+            7,
+            7
+          ]
+        },
+        "decoders": {
+          "frames": 25,
+          "detections": 0,
+          "seek_s": [
+            0.384,
+            0.346,
+            0.34
+          ],
+          "forward_s": [
+            0.079,
+            0.069,
+            0.068
+          ],
+          "total_s": [
+            0.463,
+            0.415,
+            0.408
+          ]
+        },
+        "2 workers": {
+          "frames": 596,
+          "detections": 398,
+          "startup_s": [
+            3.178,
+            2.034,
+            2.173
+          ],
+          "total_s": [
+            7.845,
+            7.07,
+            7.563
+          ]
+        },
+        "4 workers": {
+          "frames": 596,
+          "detections": 398,
+          "startup_s": [
+            2.298,
+            2.65,
+            2.41
+          ],
+          "total_s": [
+            7.421,
+            6.502,
+            7.273
+          ]
+        },
+        "8 workers": {
+          "frames": 596,
+          "detections": 398,
+          "startup_s": [
+            3.398,
+            3.633,
+            3.715
+          ],
+          "total_s": [
+            7.633,
+            7.137,
+            7.194
+          ]
+        },
+        "gpu": {
+          "frames": 596,
+          "detections": 398,
+          "keyframes_s": [
+            0.467,
+            0.491,
+            0.483
+          ],
+          "detect_s": [
+            3.552,
+            3.404,
+            3.419
+          ],
+          "total_s": [
+            4.019,
+            3.895,
+            3.901
+          ],
+          "found_of_visible_0.5s": [
+            7,
+            7
+          ],
+          "found_of_visible_2s": [
+            7,
+            7
+          ]
+        }
+      },
+      "interval_recall_by_offset": {
+        "0.5s": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "2s": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "source": {
+        "duration_s": 49.666667,
+        "fps": 12.0,
+        "width": 768,
+        "height": 432,
+        "codec": "h264"
+      },
+      "ingest_s": [
+        0.421,
+        0.379,
+        0.39
+      ],
+      "report": {
+        "model": "claude-sonnet-5-6",
+        "incidents": 4,
+        "report_s": [
+          6.448,
+          19.861,
+          32.859,
+          6.411,
+          4.937,
+          6.144
+        ]
+      }
+    }
+  },
+  "notes": [
+    "The laptop was plugged in partway through the run. Low-power mode was off throughout."
+  ]
+}
