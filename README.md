@@ -12,9 +12,18 @@
 
 **Stack:** Python · FastAPI · FFmpeg · PySceneDetect · OpenCV · YOLOv8 · PostgreSQL · Claude API · React + TypeScript + Tailwind
 
-## Problem statement
+## Problem
 
-> **TODO**
+I work in the security industry on rotating shifts, including nights. When something
+happens on site — an alarm, a report from a tenant, a gate found open — someone has to
+go back through the footage to work out what actually happened and when. That usually
+means scrubbing through recordings at speed, looking for a person or vehicle that might
+only be on screen for a few seconds, and then writing it up by hand.
+
+It's slow, it's easy to miss things when you're tired, and most of the footage is empty.
+I wanted to see how much of that first pass could be
+automated: find the moments worth looking at, and draft the incident report, so a guard
+only has to review and confirm.
 
 ## Architecture
 
@@ -119,7 +128,16 @@ For development, `make test` runs the Python and web tests (no API key needed) a
 
 ## What I'd do next
 
-> **TODO**
+- **Measure real accuracy.** Recall is currently measured against YOLO running on every
+  frame, not human labels. Next step is a small hand-labelled set of CCTV clips.
+- **Test on footage with real scene cuts.** Hybrid sampling didn't beat plain 2-second
+  sampling on fixed cameras; I'd like to see whether it pays off on PTZ or multi-view feeds.
+- **Live streams, not just uploads.** Process RTSP camera feeds in near real time and
+  flag incidents as they happen.
+- **Scale the job queue.** Swap the in-process background threads for Celery or RQ so
+  multiple workers can process several cameras at once.
+- **Site-specific rules.** Let each site set its own after-hours window and restricted
+  zones, so severity reflects that site's actual risk.
 
 ## Footage and credits
 
