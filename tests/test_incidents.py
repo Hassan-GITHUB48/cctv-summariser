@@ -1,6 +1,8 @@
 from datetime import datetime
 
-from pipeline.incidents import group_events
+import pytest
+
+from pipeline.incidents import Candidate, candidate_severity, group_events, group_incidents
 
 
 def ev(t: float, label: str = "person", conf: float = 0.8) -> dict:
@@ -51,3 +53,55 @@ def test_unusual_hour_uses_wall_clock_and_wraps_midnight() -> None:
 
 def test_no_events_gives_no_candidates() -> None:
     assert group_events([], video_duration_s=60) == []
+
+
+# --- severity rules and incident grouping ------------------------------------------------
+
+
+def cand(label: str, start: float, end: float, flags: tuple[str, ...] = (), cid: str = "C1") -> Candidate:
+    return Candidate(
+        cid, label, start, end, keyframes=1, max_count=1, peak_confidence=0.9, frame_path="f.jpg", flags=list(flags)
+    )
+
+
+@pytest.mark.parametrize(
+    ("label", "duration", "flags", "expected"),
+    [
+        ("car", 0, (), 1),  # passing vehicle
+        ("person", 4, (), 2),  # passer-by
+        ("person", 35, ("prolonged_presence",), 3),  # lingering 30 s+
+        ("person", 130, ("prolonged_presence",), 4),  # lingering 120 s+
+        ("person", 4, ("group",), 3),
+        ("car", 0, ("unusual_hour",), 2),
+        ("person", 4, ("unusual_hour", "present_at_end"), 4),
+        ("car", 10, ("present_at_end",), 1),  # only people count for "still present"
+        ("person", 200, ("group", "unusual_hour", "present_at_end"), 5),  # capped at 5
+    ],
+)
+def test_severity_rules(label: str, duration: float, flags: tuple[str, ...], expected: int) -> None:
+    assert candidate_severity(cand(label, 10, 10 + duration, flags)) == expected
+
+
+def test_same_input_gives_same_severity_every_run() -> None:
+    events = [ev(t) for t in range(10, 50, 2)] + [ev(12, "car"), ev(52, conf=0.7), ev(52), ev(52)]
+    start = datetime(2026, 1, 1, 23, 50)
+    runs = [[g.to_dict() for g in group_incidents(group_events(events, 60, recording_start=start))] for _ in range(5)]
+    assert all(r == runs[0] for r in runs)
+    assert [g["severity"] for g in runs[0]] == [5]  # long stay + group + after hours + still present, capped
+
+
+def test_group_incidents_merges_overlapping_candidates() -> None:
+    cands = [
+        cand("person", 40, 48, ("unusual_hour",), "C1"),
+        cand("bicycle", 46, 48, (), "C2"),  # overlaps C1
+        cand("car", 60, 60, (), "C3"),  # separate
+    ]
+    for c in cands:
+        c.severity = candidate_severity(c)
+    groups = group_incidents(cands)
+    assert [[c.id for c in g.candidates] for g in groups] == [["C1", "C2"], ["C3"]]
+    first = groups[0].to_dict()
+    assert (first["id"], first["start_s"], first["end_s"]) == ("I1", 40, 48)
+    assert first["severity"] == 3 and first["after_hours"] is True  # highest candidate wins
+    assert first["labels"] == ["bicycle", "person"]
+    assert groups[1].to_dict()["after_hours"] is False
