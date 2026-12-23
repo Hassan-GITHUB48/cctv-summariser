@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import ultralytics
 
-from pipeline.detect import TARGET_CLASSES, detect
+from pipeline.detect import BATCH_SIZE, DEFAULT_MODEL, TARGET_CLASSES, detect, load_model
 from pipeline.keyframes import Keyframe
 
 pytestmark = pytest.mark.yolo
@@ -35,6 +35,19 @@ def test_event_fields_and_json(bus_keyframe: list[Keyframe]) -> None:
 
 def test_higher_threshold_gives_fewer_or_equal_events(bus_keyframe: list[Keyframe]) -> None:
     assert len(detect(bus_keyframe, conf=0.85)) <= len(detect(bus_keyframe, conf=0.25))
+
+
+def test_frames_are_batched_and_none_are_lost(bus_keyframe: list[Keyframe], monkeypatch: pytest.MonkeyPatch) -> None:
+    model = load_model(DEFAULT_MODEL)
+    sizes: list[int] = []
+    original = model.predict
+    monkeypatch.setattr(model, "predict", lambda source, **kw: sizes.append(len(source)) or original(source, **kw))
+    frames = [Keyframe(frame_index=i, timestamp_s=float(i), path=BUS) for i in range(BATCH_SIZE + 3)]
+
+    events = detect(frames)
+    assert sizes == [BATCH_SIZE, 3]
+    per_frame = len(detect(bus_keyframe))
+    assert [sum(e.frame_index == f.frame_index for e in events) for f in frames] == [per_frame] * len(frames)
 
 
 def test_empty_input_returns_empty() -> None:

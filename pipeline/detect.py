@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 
 TARGET_CLASSES = ("person", "bicycle", "car", "motorcycle", "truck")
 DEFAULT_MODEL = os.getenv("YOLO_MODEL", "yolov8n.pt")
+BATCH_SIZE = 8  # larger batches weren't faster in testing, and memory grows with batch size
 
 
 @dataclass(frozen=True)
@@ -49,18 +50,24 @@ def detect(
 
     Filtering by class inside ``predict`` (rather than afterwards) lets YOLO skip
     NMS work for the 75 COCO classes we don't care about.
+
+    Frames go in small batches because ``predict`` loads a list of images all at once and runs
+    it as a single batch, even with ``stream=True``. On a long video that exhausts memory.
     """
     if not keyframes:
         return []
     model = load_model(model_name)
     class_ids = [i for i, name in model.names.items() if name in TARGET_CLASSES]
-    results = model.predict(
-        [str(k.path) for k in keyframes],
-        conf=conf,
-        classes=class_ids,
-        device=device,
-        stream=True,
-        verbose=False,
+    results = (
+        result
+        for start in range(0, len(keyframes), BATCH_SIZE)
+        for result in model.predict(
+            [str(k.path) for k in keyframes[start : start + BATCH_SIZE]],
+            conf=conf,
+            classes=class_ids,
+            device=device,
+            verbose=False,
+        )
     )
     events: list[Event] = []
     for kf, result in zip(keyframes, results, strict=True):  # one result per input frame
