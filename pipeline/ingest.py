@@ -40,6 +40,12 @@ def _run(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     return proc
 
 
+def _rate(value: str) -> Fraction:
+    """Parse an ffprobe rate such as ``30000/1001``; 0 when it is missing or ``0/0``."""
+    numerator, _, denominator = value.partition("/")
+    return Fraction(int(numerator), int(denominator or 1)) if numerator and denominator != "0" else Fraction(0)
+
+
 def probe(path: Path) -> VideoMeta:
     """Return metadata for the first video stream in ``path`` using ffprobe."""
     if not path.exists():
@@ -61,13 +67,13 @@ def probe(path: Path) -> VideoMeta:
     if video is None:
         raise IngestError(f"No video stream in {path}")
 
-    # avg_frame_rate is the real average; r_frame_rate can be a timebase guess on VFR footage.
-    rate = video.get("avg_frame_rate", "0/0")
-    if rate in ("0/0", ""):
-        rate = video["r_frame_rate"]
+    # avg_frame_rate is the real average, but some WebM files report nonsense such as 1000/1.
+    # An average can't exceed r_frame_rate, the lowest rate that fits every timestamp.
+    average, base = (_rate(video.get(key, "")) for key in ("avg_frame_rate", "r_frame_rate"))
+    fps = average if 0 < average <= base else base
     return VideoMeta(
         duration_s=float(info["format"].get("duration", video.get("duration", 0.0))),
-        fps=round(float(Fraction(rate)), 3),
+        fps=round(float(fps), 3),
         width=int(video["width"]),
         height=int(video["height"]),
         codec=video["codec_name"],
