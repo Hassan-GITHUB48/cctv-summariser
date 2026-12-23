@@ -102,10 +102,8 @@ The key decisions:
 
 - **Sampling:** I chose hybrid sampling after testing showed scene detection missed almost everything on fixed-camera footage.
 - **Severity:** I made severity deterministic: rules decide severity, the LLM only writes the text.
-- **Model:** I chose Sonnet over Opus for the report stage: half the API price ($2/$10 vs $4/$20 per million tokens as of Dec 2026), ~13% faster in our benchmark, with identical incidents.[^model]
+- **Model:** I chose Sonnet over Opus for the report stage: half the API price ($2/$10 vs $4/$20 per million tokens as of Dec 2026), ~13% faster in our benchmark, with the same incidents and grouping.
 - **Measurement:** I required medians over 3 runs instead of single timings.
-
-[^model]: Sonnet 5.5 vs Opus 5.5 on one clip, medians of 3 runs ([data](bench/results/report_model_latency.json)). "Identical" means the same four incidents, with the same times and grouping. The models still set severity at that point, and they differed by one point on one incident; rules set it now. The project has since moved to Sonnet 5.6, at the same price. Prices are from [Anthropic's pricing page](https://platform.claude.com/docs/en/about-claude/pricing).
 
 ## Setup
 
