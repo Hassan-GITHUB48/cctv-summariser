@@ -134,6 +134,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "status",
                     "error",
                     "failed_stage",
+                    "recording_start",
                     "meta",
                     "sampling",
                     "timings",

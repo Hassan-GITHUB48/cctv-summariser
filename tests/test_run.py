@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 
 import psycopg
@@ -19,7 +20,7 @@ DB_URL = os.environ.get("DATABASE_URL", "postgresql://cctv:cctv@localhost:5433/c
 def fake_report(monkeypatch: pytest.MonkeyPatch) -> None:
     """Replace the LLM call so tests never hit the API."""
 
-    def fake(candidates, meta, sampling, **_):
+    def fake(groups, meta, sampling, *_, **__):
         return IncidentReport(summary="fake", incidents=[]), "fake-model"
 
     monkeypatch.setattr(report, "generate_report", fake)
@@ -58,9 +59,11 @@ def test_run_with_db_persists_job(synthetic_clip: Path, tmp_path: Path, fake_rep
         pytest.skip("Postgres not reachable")
     job_id = f"test-{uuid.uuid4().hex[:8]}"
     try:
-        run_with_db(conn, job_id, synthetic_clip, out_root=tmp_path)
+        start = datetime(2026, 11, 16, 23, 58, 40, tzinfo=UTC)  # time zone is dropped, not converted
+        run_with_db(conn, job_id, synthetic_clip, out_root=tmp_path, recording_start=start)
         job = db.get_job(conn, job_id)
         assert job["status"] == "done" and job["meta"]["fps"] == 25.0
+        assert job["recording_start"] == datetime(2026, 11, 16, 23, 58, 40)
         assert db.get_report(conn, job_id)["summary"] == "fake"
     finally:
         conn.execute("DELETE FROM jobs WHERE id = %s", (job_id,))
