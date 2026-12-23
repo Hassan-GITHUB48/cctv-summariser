@@ -96,3 +96,14 @@ def test_missing_key_fails_before_video_work(
     with pytest.raises(report.ReportError, match="ANTHROPIC_API_KEY"):
         run_pipeline(synthetic_clip, out_root=tmp_path, job_id="nokey")
     assert not (tmp_path / "nokey").exists()  # nothing was transcoded
+
+
+def test_incident_time_formatting() -> None:
+    from pipeline.run import incident_time
+
+    base = {"start_s": 2.0, "end_s": 6.0, "wall_start": None, "wall_end": None}
+    assert incident_time(base) == "00:02-00:06"
+    wall = {"wall_start": "2026-11-16T23:58:42", "wall_end": "2026-11-16T23:58:46"}
+    assert incident_time({**base, **wall}) == "23:58:42-23:58:46 (00:02-00:06)"
+    moment = {"start_s": 18.0, "end_s": 18.0, "wall_start": "2026-11-16T23:58:58", "wall_end": "2026-11-16T23:58:58"}
+    assert incident_time(moment) == "23:58:58 (00:18)"

@@ -151,6 +151,18 @@ def _mmss(seconds: float) -> str:
     return f"{int(seconds) // 60:02d}:{int(seconds) % 60:02d}"
 
 
+def _span(a: str, b: str) -> str:
+    return a if a == b else f"{a}-{b}"
+
+
+def incident_time(inc: dict) -> str:
+    """'23:58:42-23:58:46 (00:02-00:06)' with clock times, else '00:02-00:06'; one moment shows once."""
+    video = _span(_mmss(inc["start_s"]), _mmss(inc["end_s"]))
+    if not inc.get("wall_start"):
+        return video
+    return f"{_span(inc['wall_start'][11:19], inc['wall_end'][11:19])} ({video})"
+
+
 def print_summary(result: dict, out_root: Path) -> None:
     """Print a human-readable summary of a pipeline result to stdout."""
     meta = result["source_meta"]
@@ -180,9 +192,7 @@ def print_summary(result: dict, out_root: Path) -> None:
     if rep := result["report"]:
         print(f"\n  Report ({rep['model']}): {rep['summary']}")
         for inc in rep["incidents"]:
-            when = f"{_mmss(inc['start_s'])}-{_mmss(inc['end_s'])}"
-            if inc["wall_start"]:
-                when = f"{inc['wall_start'][11:19]}-{inc['wall_end'][11:19]} ({when})"
+            when = incident_time(inc)
             tag = " [after hours]" if inc["after_hours"] else ""
             print(f"   [sev {inc['severity']}] {when} {inc['title']}{tag} -> {inc['recommended_action']}")
     print(f"\n  Output:     {out_root / result['job_id'] / 'events.json'}\n")
